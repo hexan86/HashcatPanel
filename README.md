@@ -3,10 +3,13 @@
 A small, self-hosted PHP web interface to launch, monitor, and stop hashcat
 jobs from a browser, with three permission levels. Built for running on a
 machine you own/control, where hashcat is already installed and your GPU
-driver works (see your earlier setup: Debian 13, GTX 1050 Ti, CUDA 12.4).
+driver works.
 
-**This is not something to expose to the internet.** Read "Security" below
-before deploying it anywhere but `localhost` or a private LAN/VPN.
+Tested with setup: Debian 13, GTX 1050 Ti, CUDA 12.4
+
+tl;dr = sudo bash ./install.sh --webserver apache --servername hashcat-panel.lab --http --http-port 8080 --admin-user administrator --admin-pass "yourpass" --allow-cidr "192.168.0.0/24,192.168.1.0/24" -y
+
+![main](assets/main.png)
 
 ## What it does
 
@@ -29,7 +32,7 @@ before deploying it anywhere but `localhost` or a private LAN/VPN.
 - PHP 8.1+ with extensions: `pdo_sqlite`, `posix`, `pcntl`, `sodium` (sodium
   ships built into PHP core since 7.2 on most distros, so this is usually
   already present — check with `php -m | grep sodium`)
-- `hashcat` installed and working (you already have this)
+- `hashcat` installed and working
 - A web server (Apache with `mod_php` or PHP-FPM; nginx + PHP-FPM also
   works, see note below) serving this directory
 - The user PHP runs as (e.g. `www-data`) needs:
@@ -88,7 +91,7 @@ As of this version, `install.sh` also:
   toolkit version that actually matches it — reusing that script rather
   than duplicating its driver/toolkit version-matching logic here.
 
-**Honesty about scope:** the Debian/Ubuntu path above was actually run,
+The Debian/Ubuntu path above was actually run,
 step by step, against a real Debian 13 + GTX 1050 Ti setup. The equivalent
 logic for Fedora/RHEL, Arch, and openSUSE is a reasonable best-effort
 implementation of the same idea, but hasn't been exercised the same way —
@@ -376,49 +379,6 @@ anything else this script does by default. It also never reverts enabling
 reason. See `uninstall.sh --help` for the exact command to undo GPU group
 membership by hand, if you want that too.
 
-## Every page is a blank HTTP 500
-
-Check first whether `config.php` is readable by the web server user:
-
-```bash
-sudo -u www-data test -r /var/www/hashcat-panel/config.php && echo readable || echo NOT readable
-```
-
-An earlier version of `install.sh` ran `chmod 640 config.php` without also
-changing its *ownership* — it stayed owned by `root` (since `install.sh`
-itself runs via `sudo`), and `640` means only the owner and group can read
-it. `www-data` is neither, so PHP was denied reading the one file every
-page requires first. Fixed now (the file is `chown`'d to the web server
-user before that `chmod`). If you're on an older run:
-
-```bash
-sudo chown www-data:www-data /var/www/hashcat-panel/config.php
-```
-
-To see the *actual* PHP error instead of a blank 500 page while debugging
-anything else, run the exact file PHP would run, as the web server user,
-using Apache's own php.ini (not CLI's — they can differ in which
-extensions are loaded):
-
-```bash
-sudo -u www-data php -d display_errors=1 -c /etc/php/8.4/apache2/php.ini /var/www/hashcat-panel/login.php
-```
-(adjust the php.ini path for your PHP version — find it with `find /etc/php -name php.ini`)
-
-## "Listen requires 1 or 2 arguments" in /etc/apache2/ports.conf
-
-An earlier version of `install.sh` wrote `Listen 8443  # added by hashcat-panel installer`
-as one line — Apache only treats `#` as a comment when it's the *first*
-character on a line, so a trailing comment like this gets parsed as extra
-arguments to `Listen` and fails outright. Fixed now (the marker is its own
-line). If you hit this from an older run, remove the bad line and retest:
-
-```bash
-sudo sed -i '/added by hashcat-panel installer/d' /etc/apache2/ports.conf
-sudo apache2ctl configtest
-sudo systemctl restart apache2
-```
-
 ## Apache fails to start after install.sh ("control process exited with error code")
 
 This means `mpm_event` (Apache's default threaded MPM on Debian/Ubuntu) is
@@ -494,36 +454,3 @@ file against an existing database is safe and won't touch your existing data:
 sqlite3 data/panel.db < schema.sql
 ```
 
-## Files
-
-```
-config.php          central configuration — paths, limits, session settings
-schema.sql           SQLite schema (users, jobs, audit_log)
-includes/db.php       PDO connection + audit() helper
-includes/auth.php     login, sessions, role checks, login throttling
-includes/csrf.php     CSRF token helpers
-includes/crypto.php    at-rest encryption for cracked results / potfiles
-includes/jobs.php     input validation, argv building, proc_open launch,
-                       status/progress polling, stop (SIGTERM), encryption
-                       hook on job finish
-login.php / logout.php
-index.php            dashboard: job list + new-job form
-new_job.php           POST handler that validates and starts a job
-job.php               single job view, live polling, stop button, download link
-ajax_status.php       JSON endpoint job.php polls every 4s
-stop_job.php          POST handler, SIGTERM to the hashcat PID
-download.php          serves a job's cracked.txt, path-checked
-upload.php            upload hash files / wordlists / rules into data/
-users.php             admin-only: create/delete users
-bin/create_admin.php  CLI bootstrap for the first admin account
-bin/reset_password.php CLI password reset for any existing user
-includes/sysinfo.php   CPU/RAM/GPU status for the dashboard panel
-ajax_sysinfo.php       JSON endpoint the dashboard polls every 5s
-delete_job.php         POST handler: deletes a stopped/finished job
-results.php            Permanent cracked-results archive (survives job deletion)
-download_results.php   Streams the archive (or a filtered subset) as .txt
-delete_result.php      Admin-only: deletes one archive entry
-install.sh             Automated installer (see earlier section)
-uninstall.sh           Removes everything install.sh added
-public/style.css
-```

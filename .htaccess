@@ -1,0 +1,10 @@
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "same-origin"
+</IfModule>
+
+# Never serve these directly even if misconfigured elsewhere.
+<FilesMatch "^(config\.php|schema\.sql)$">
+  Require all denied
+</FilesMatch>

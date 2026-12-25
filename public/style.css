@@ -1,0 +1,80 @@
+:root{
+  --bg:#0d1115; --panel:#161b20; --panel2:#1d2329; --ink:#e7e9ea; --sub:#9aa5b1;
+  --line:#2a3137; --accent:#5bb8f5; --red:#ff7a6b; --green:#6fd38c; --warn:#e0a94f;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;}
+body{margin:0;background:var(--bg);color:var(--ink);}
+a{color:var(--accent);}
+header{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap;gap:10px;}
+header .brand{font-weight:600;letter-spacing:.02em;}
+header nav a{margin-left:14px;color:var(--sub);text-decoration:none;font-size:.9rem;}
+header nav a:hover{color:var(--ink);}
+main{max-width:1100px;margin:0 auto;padding:24px;}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:18px;margin-bottom:20px;}
+.panel h2{font-size:.78rem;text-transform:uppercase;letter-spacing:.07em;color:var(--sub);margin:0 0 14px;border-bottom:1px solid var(--line);padding-bottom:8px;}
+table{width:100%;border-collapse:collapse;font-size:.88rem;}
+th{text-align:left;color:var(--sub);font-weight:600;font-size:.72rem;text-transform:uppercase;padding:8px;border-bottom:1px solid var(--line);}
+td{padding:8px;border-bottom:1px solid var(--line);}
+.badge{padding:2px 8px;border-radius:3px;font-size:.75rem;font-family:monospace;}
+.badge.running{background:#2d3a1f;color:var(--green);}
+.badge.finished{background:#1f2d3a;color:#7ec8ff;}
+.badge.stopped{background:#3a2d1f;color:var(--warn);}
+.badge.error{background:#3a1f1f;color:var(--red);}
+.badge.queued{background:var(--panel2);color:var(--sub);}
+form .field{margin-bottom:12px;}
+label{display:block;font-size:.82rem;color:var(--sub);margin-bottom:4px;}
+input,select,textarea{width:100%;padding:8px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:4px;color:var(--ink);font-family:inherit;font-size:.88rem;}
+button,.btn{background:var(--accent);color:#07202e;border:none;padding:9px 16px;border-radius:4px;font-weight:600;cursor:pointer;font-size:.88rem;text-decoration:none;display:inline-block;}
+button.secondary,.btn.secondary{background:transparent;border:1px solid var(--line);color:var(--ink);}
+button.danger{background:var(--red);color:#1a0d0a;}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;}
+pre.log{background:#0a0d10;border:1px solid var(--line);border-radius:4px;padding:12px;font-size:.8rem;max-height:420px;overflow:auto;white-space:pre-wrap;}
+.error{background:#3a1f1f;border:1px solid #5a2e2e;color:#ffb3a8;padding:10px 14px;border-radius:4px;margin-bottom:16px;font-size:.88rem;}
+.notice{background:var(--panel2);border-left:3px solid var(--accent);padding:10px 14px;border-radius:4px;font-size:.85rem;color:var(--sub);margin-bottom:16px;}
+progress{height:10px;border-radius:5px;overflow:hidden;appearance:none;width:100%;}
+progress::-webkit-progress-bar{background:var(--line);border-radius:5px;}
+progress::-webkit-progress-value{background:var(--accent);border-radius:5px;}
+progress::-moz-progress-bar{background:var(--accent);border-radius:5px;}
+/* Color tiers: 0-15% light blue, 15-65% green, 65-<redCutoff>% yellow, rest red.
+   redCutoff is 80 for plain percentages, 75 for GPU temperature (see index.php). */
+progress.lvl-blue::-webkit-progress-value{background:var(--accent);}
+progress.lvl-blue::-moz-progress-bar{background:var(--accent);}
+progress.lvl-green::-webkit-progress-value{background:var(--green);}
+progress.lvl-green::-moz-progress-bar{background:var(--green);}
+progress.lvl-yellow::-webkit-progress-value{background:var(--warn);}
+progress.lvl-yellow::-moz-progress-bar{background:var(--warn);}
+progress.lvl-red::-webkit-progress-value{background:var(--red);}
+progress.lvl-red::-moz-progress-bar{background:var(--red);}
+
+.gauge-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;}
+.gauge-card{position:relative;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:16px;overflow:hidden;}
+.gauge-card-accent{position:absolute;top:0;left:0;right:0;height:3px;}
+.gauge-card-header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px;gap:8px;}
+.gauge-card-title{font-weight:600;font-size:.88rem;}
+.gauge-card-sub{font-size:.72rem;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%;}
+.gauge-card-body{display:flex;align-items:center;gap:16px;}
+.gauge-wrap{position:relative;width:104px;height:104px;flex-shrink:0;}
+.gauge-svg{width:100%;height:100%;transform:rotate(-90deg);}
+.gauge-track{fill:none;stroke:var(--line);stroke-width:10;}
+.gauge-arc{fill:none;stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset .6s ease;}
+.gauge-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.gauge-value{font-size:1.5rem;font-weight:700;line-height:1;color:var(--ink);}
+.gauge-unit{font-size:.65rem;color:var(--sub);margin-top:3px;text-transform:uppercase;letter-spacing:.04em;}
+.gauge-stats{flex:1;display:flex;flex-direction:column;gap:9px;min-width:0;}
+.gauge-stat{display:flex;justify-content:space-between;gap:10px;font-size:.78rem;}
+.gauge-stat span{color:var(--sub);}
+.gauge-stat strong{font-weight:600;white-space:nowrap;color:var(--ink);}
+
+/* Shared color tiers: 0-15% light blue, 15-65% green, 65-<redCutoff>% yellow,
+   rest red (redCutoff is 80 normally, 75 for GPU temperature — see index.php). */
+.lvl-blue{--lvl:var(--accent);}
+.lvl-green{--lvl:var(--green);}
+.lvl-yellow{--lvl:var(--warn);}
+.lvl-red{--lvl:var(--red);}
+.gauge-card-accent{background:var(--lvl);}
+.gauge-arc{stroke:var(--lvl);}
+.gauge-stat strong.lvl-blue, .gauge-stat strong.lvl-green,
+.gauge-stat strong.lvl-yellow, .gauge-stat strong.lvl-red{color:var(--lvl);}
+.hint{font-size:.78rem;color:var(--sub);margin-top:4px;}

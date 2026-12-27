@@ -87,7 +87,10 @@ KEY_PATH="/etc/ssl/private/hashcat-panel.key"
 
 FAMILY=""
 detect_distro() {
-  [[ -r /etc/os-release ]] || return
+  # 'return 0', not bare 'return' — see the note on the same pattern in
+  # remove_nvidia() below; this one is just as capable of misattributing a
+  # spurious failure to whatever runs right after detect_distro() returns.
+  [[ -r /etc/os-release ]] || return 0
   . /etc/os-release
   local all=" ${ID:-} ${ID_LIKE:-} "
   if   [[ $all == *" debian "* || $all == *" ubuntu "* ]]; then FAMILY="apt"
@@ -199,7 +202,11 @@ reload_webservers() {
 
 # ------------------------------- NVIDIA removal --------------------------------
 remove_nvidia() {
-  [[ $REMOVE_NVIDIA -eq 1 ]] || return
+  # 'return 0', not a bare 'return': a bare return passes on the exit status
+  # of the failed test on its left — which is exactly the bug that caused
+  # every "[FAIL] Error on line ..." in earlier runs, misattributed to
+  # whatever function was called immediately before this one in main().
+  [[ $REMOVE_NVIDIA -eq 1 ]] || return 0
   log "Removing NVIDIA driver and any CUDA toolkit (--remove-nvidia)..."
 
   for cuda_dir in /usr/local/cuda-*; do

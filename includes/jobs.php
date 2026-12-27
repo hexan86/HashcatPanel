@@ -52,6 +52,20 @@ function sanitize_charset(string $cs): string {
 }
 
 /**
+ * True if $value, taken as a path (relative to $cwd if it doesn't start
+ * with /), names a file that actually exists. Used to stop a mask or
+ * custom charset from accidentally (or deliberately) being treated by
+ * hashcat as a path to read masks/charset definitions FROM, rather than
+ * literal text — hashcat follows that convention for its mask/charset
+ * positional arguments when they happen to name a real file.
+ */
+function names_existing_path(string $value, string $cwd): bool {
+    if ($value === '') return false;
+    $path = $value[0] === '/' ? $value : $cwd . '/' . $value;
+    return file_exists($path);
+}
+
+/**
  * An operator pasting hash(es) directly into the form (instead of uploading
  * a file first) gets written to its own file in HASH_DIR under a randomly
  * generated name — never anything derived from user input — so this can't
@@ -103,8 +117,18 @@ function build_argv(array $job): array {
         '--potfile-path', $potfile,
         '--outfile', $outfile,
         '--session', $session,
-        $hashFile,
     ];
+
+    // Everything positional (hash file, wordlist(s), mask) is collected
+    // here and appended after a literal '--' at the very end, instead of
+    // being mixed inline into $argv as each case builds it. proc_open's
+    // array form already rules out shell injection, but hashcat parses its
+    // own argv independently of that: without '--' marking the end of
+    // options, a mask of "--outfile=/some/path" would be accepted by
+    // hashcat as a real --outfile option (CWE-88, argument injection),
+    // silently redirecting where results get written — not a shell
+    // problem at all, so the earlier shell-safety testing never caught it.
+    $positional = [$hashFile];
 
     if (!empty($job['rules'])) {
         $rulesFile = resolve_data_file(RULES_DIR, $job['rules']);
@@ -120,6 +144,9 @@ function build_argv(array $job): array {
         foreach ([1, 2, 3, 4] as $n) {
             $cs = sanitize_charset((string)($job["charset$n"] ?? ''));
             if ($cs !== '') {
+                if (names_existing_path($cs, $jobDir)) {
+                    throw new InvalidArgumentException("Custom charset $n must be a literal charset, not a file path.");
+                }
                 $argv[] = "-$n";
                 $argv[] = $cs;
             }
@@ -139,36 +166,44 @@ function build_argv(array $job): array {
         case 0: // straight
             $wl = resolve_data_file(WORDLIST_DIR, $job['wordlist'] ?? '');
             if ($wl === null) throw new InvalidArgumentException('Wordlist not found.');
-            $argv[] = $wl;
+            $positional[] = $wl;
             break;
         case 1: // combination
             $wl1 = resolve_data_file(WORDLIST_DIR, $job['wordlist'] ?? '');
             $wl2 = resolve_data_file(WORDLIST_DIR, $job['wordlist2'] ?? '');
             if ($wl1 === null || $wl2 === null) throw new InvalidArgumentException('Both wordlists are required for a combination attack.');
-            $argv[] = $wl1;
-            $argv[] = $wl2;
+            $positional[] = $wl1;
+            $positional[] = $wl2;
             break;
         case 3: // mask
             $mask = sanitize_mask($job['mask'] ?? '');
             if ($mask === '') throw new InvalidArgumentException('Mask is required for a brute-force attack.');
-            $argv[] = $mask;
+            $positional[] = $mask;
             break;
         case 6: // wordlist + mask
             $wl = resolve_data_file(WORDLIST_DIR, $job['wordlist'] ?? '');
             $mask = sanitize_mask($job['mask'] ?? '');
             if ($wl === null || $mask === '') throw new InvalidArgumentException('Wordlist and mask are both required.');
-            $argv[] = $wl;
-            $argv[] = $mask;
+            $positional[] = $wl;
+            $positional[] = $mask;
             break;
         case 7: // mask + wordlist
             $wl = resolve_data_file(WORDLIST_DIR, $job['wordlist'] ?? '');
             $mask = sanitize_mask($job['mask'] ?? '');
             if ($wl === null || $mask === '') throw new InvalidArgumentException('Wordlist and mask are both required.');
-            $argv[] = $mask;
-            $argv[] = $wl;
+            $positional[] = $mask;
+            $positional[] = $wl;
             break;
     }
 
+    if (isset($mask) && names_existing_path($mask, $jobDir)) {
+        throw new InvalidArgumentException('Mask must be a literal mask, not a file path.');
+    }
+
+    // '--' ends option parsing for hashcat itself: everything after it is
+    // taken as literal positional data regardless of what it looks like,
+    // closing the argument-injection gap described above.
+    $argv = array_merge($argv, ['--'], $positional);
     return [$argv, $outfile, $potfile, $jobDir . '/output.log'];
 }
 

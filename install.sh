@@ -221,8 +221,12 @@ setup_nvidia_driver() {
 # the same project sits alongside this one, run it rather than re-implement
 # the same driver/toolkit version-matching logic a second time.
 setup_cuda_toolkit() {
-  have nvidia-smi || return
-  nvidia-smi >/dev/null 2>&1 || return
+  # 'return 0' (not bare 'return') in both guards: a bare return here passes
+  # on the failing test's own exit status, which under 'set -e' registers as
+  # this function having failed — exactly the bug class that caused every
+  # misattributed "[FAIL] Error on line ..." found and fixed elsewhere.
+  have nvidia-smi || return 0
+  nvidia-smi >/dev/null 2>&1 || return 0
   local companion="${SRC_DIR}/fix-cuda-toolkit-mismatch.sh"
   if [[ -x $companion ]]; then
     log "Running fix-cuda-toolkit-mismatch.sh to install a matching CUDA toolkit..."
@@ -324,12 +328,14 @@ set_permissions() {
   log "Setting ownership and permissions..."
   chown -R "$WEB_USER":"$WEB_USER" "$INSTALL_DIR"/data
   chmod 750 "$INSTALL_DIR"/data "$INSTALL_DIR"/data/{hashes,wordlists,rules,jobs,hashcat-home,cracked-files}
-  # chmod 640 alone leaves config.php owned by root (since this script runs
-  # via sudo) — www-data is neither the owner nor (correctly, since we
-  # refuse to add it to root's group) in the group, so it gets flat-out
-  # denied reading the one file every single page requires first. Chown it
-  # to the web user too, not just restrict its mode.
-  chown "$WEB_USER":"$WEB_USER" "$INSTALL_DIR"/config.php
+  # config.php must be READABLE by the web user but not WRITABLE by it —
+  # if the PHP process is ever compromised, it should not be able to modify
+  # its own application code/config. Owning it www-data:www-data (as an
+  # earlier version of this script did) fixed the "can't read it at all"
+  # bug but left it owner-writable by the very process most worth
+  # restricting. root:www-data 640 (owner read/write for root, read-only
+  # for the www-data group) gives read access without that write access.
+  chown root:"$WEB_USER" "$INSTALL_DIR"/config.php
   chmod 640 "$INSTALL_DIR"/config.php
   ok "Permissions set for user '$WEB_USER'."
 }
@@ -549,14 +555,19 @@ $(echo -e "$allow_lines")    deny all;
 
 $(echo -e "$ssl_lines")    fastcgi_param HASHCAT_PANEL_KEY "${ENC_KEY}";
 
+    # nginx tries regex locations in the order they appear in the file and
+    # stops at the first match — these deny rules MUST come before the
+    # .php handler below, or a request for e.g. /data/anything.php would
+    # match \.php\$ first and be handed to PHP-FPM instead of being denied.
+    location ~ /\.(?!well-known) { deny all; }
+    location ~ ^/(data|includes|bin)/ { deny all; }
+    location ~ \.(sql|log)\$ { deny all; }
+
     location ~ \.php\$ {
         fastcgi_pass unix:${phpsock};
         fastcgi_param SCRIPT_FILENAME \$document_root\$fastcgi_script_name;
         include fastcgi_params;
     }
-    location ~ /\.(?!well-known) { deny all; }
-    location ~ ^/(data|includes|bin)/ { deny all; }
-    location ~ \.(sql|log)\$ { deny all; }
 }
 EOF
 
@@ -576,16 +587,21 @@ EOF
 create_admin() {
   log "Creating the first admin account..."
   cd "$INSTALL_DIR"
+  # Run as the web user, not root: this is what creates data/panel.db (via
+  # the app's own lazy schema-init on first use), and a database file
+  # created here by root — since this whole script runs under sudo — would
+  # end up unreadable/unwritable by www-data for every single request
+  # afterward, breaking the entire panel the moment you try to log in.
   if [[ -n $ADMIN_USER && -n $ADMIN_PASS ]]; then
-    if printf '%s\n%s\n' "$ADMIN_USER" "$ADMIN_PASS" | php bin/create_admin.php; then
+    if printf '%s\n%s\n' "$ADMIN_USER" "$ADMIN_PASS" | runuser -u "$WEB_USER" -- php bin/create_admin.php; then
       ok "Admin account '${ADMIN_USER}' created."
     else
-      warn "Admin creation failed (username may already exist) — create one manually with: php ${INSTALL_DIR}/bin/create_admin.php"
+      warn "Admin creation failed (username may already exist) — create one manually with: runuser -u $WEB_USER -- php ${INSTALL_DIR}/bin/create_admin.php"
     fi
   else
     echo
     log "No --admin-user/--admin-pass given — create the first admin account now:"
-    php bin/create_admin.php || warn "Admin creation failed or was skipped — run manually later: php ${INSTALL_DIR}/bin/create_admin.php"
+    runuser -u "$WEB_USER" -- php bin/create_admin.php || warn "Admin creation failed or was skipped — run manually later: runuser -u $WEB_USER -- php ${INSTALL_DIR}/bin/create_admin.php"
   fi
 }
 

@@ -8,6 +8,8 @@ driver works (see your earlier setup: Debian 13, GTX 1050 Ti, CUDA 12.4).
 **This is not something to expose to the internet.** Read "Security" below
 before deploying it anywhere but `localhost` or a private LAN/VPN.
 
+![mainwrk](assets/main_working.png)
+
 ## What it does
 
 - Three roles: `admin` (full control + user management), `operator` (start/
@@ -256,6 +258,9 @@ merged in — not just trusted because another review said so.
   `hashcat` process itself beyond PHP's own process boundary. Only install
   the panel on hardware you're authorized to run cracking jobs on.
 
+
+![cfg](assets/config.png)
+
 ## Attack-mode 3 extras: masks, custom charsets, increment
 
 For brute-force and hybrid attacks (modes 3, 6, 7) the dashboard also offers:
@@ -397,6 +402,9 @@ fail outright. It's fixed now: stopping a job runs the real `kill` binary
 directly via `proc_open`'s array form (no shell, no dependency on
 posix/pcntl at all). If you're still on an older copy of
 `includes/jobs.php`, replace it with the current one.
+
+![job](assets/job.png)
+![res](assets/results.png)
 
 ## Clean reinstall
 
